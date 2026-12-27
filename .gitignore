@@ -9,3 +9,5 @@ dist/
 .idea/
 .vscode/
 .playwright-cli/
+# 按授权选择可发布的网点画像，不提交到公开仓库
+/src/lottery/profiles/

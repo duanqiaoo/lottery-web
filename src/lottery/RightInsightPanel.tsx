@@ -11,12 +11,14 @@ import {
 } from 'react-icons/lu';
 import type { LotteryOutlet } from './lotteryOutlets';
 import { getOutletInsightMock } from './outletInsightMock';
+import { getAudienceProfile } from './audienceProfiles';
+import { OutletAudience } from './OutletAudience';
 import { regionalAnalysisMock } from './regionalAnalysisMock';
 
 type RightInsightPanelProps = {
   outlets: LotteryOutlet[];
   selectedOutlet?: LotteryOutlet;
-  onClearSelected?: () => void;
+  onClearSelected: () => void;
 };
 
 type DistributionItem = {
@@ -219,7 +221,7 @@ function ProfileRows({
   );
 }
 
-function AreaInsight({ outlets }: { outlets: LotteryOutlet[] }) {
+function AreaInsight({ outlets }: Pick<RightInsightPanelProps, 'outlets'>) {
   const welfareTypeItems = useMemo(() => {
     const welfareOutlets = outlets.filter((outlet) => outlet.type === 'welfare' && outlet.status === 'operating');
     return welfareTypeOrder.map((label, index) => ({
@@ -274,7 +276,7 @@ function AreaInsight({ outlets }: { outlets: LotteryOutlet[] }) {
         </div>
       </AnalysisSection>
 
-      <AnalysisSection title="彩民画像">
+      <AnalysisSection title="彩民画像" description="模拟数据">
         <div className="grid grid-cols-1 gap-5">
           <div>
             <div className="mb-3 text-xs font-semibold text-slate-600">年龄分布</div>
@@ -291,7 +293,7 @@ function AreaInsight({ outlets }: { outlets: LotteryOutlet[] }) {
   );
 }
 
-function OutletDetail({ outlet, outlets }: { outlet: LotteryOutlet; outlets: LotteryOutlet[] }) {
+function OutletDetail({ outlet, outlets, onClearSelected }: { outlet: LotteryOutlet; outlets: LotteryOutlet[]; onClearSelected: () => void }) {
   const typeLabel = outlet.type === 'welfare' ? '福彩网点' : '体彩网点';
   const typeClassName =
     outlet.type === 'welfare' ? 'border-rose-100 bg-rose-50 text-rose-600' : 'border-sky-100 bg-sky-50 text-sky-600';
@@ -361,7 +363,9 @@ function OutletDetail({ outlet, outlets }: { outlet: LotteryOutlet; outlets: Lot
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-slate-800">
                 <LuMapPin className="text-base text-blue-600" />
-                <span className="font-semibold">网点详情</span>
+                <button type="button" className="cursor-pointer text-xs text-blue-700 hover:underline" onClick={onClearSelected}>区域分析</button>
+                <span className="text-slate-400">/</span>
+                <span className="text-sm font-semibold">网点详情</span>
               </div>
               <h2 className="mt-2 truncate text-lg font-semibold text-slate-800">{outlet.name}</h2>
               <p className="mt-1.5 flex items-start gap-1.5 text-xs leading-5 text-slate-500">
@@ -382,10 +386,13 @@ function OutletDetail({ outlet, outlets }: { outlet: LotteryOutlet; outlets: Lot
               className={`flex h-[5.5rem] w-[5.5rem] flex-col items-center justify-center rounded-2xl border ${scoreClassName}`}
             >
               <strong className="text-3xl leading-7">{insight.potentialScore}</strong>
-              <span className="mt-1 text-xs font-medium">潜力分</span>
+              <span className="mt-1 text-xs font-medium">潜力分 · 模拟</span>
             </div>
           </div>
-          <div className="mt-4 grid grid-cols-3 gap-2.5">
+          <div className="mt-4 flex items-center justify-between text-sm font-semibold text-slate-700">
+            经营表现<span className="text-[11px] font-normal text-slate-500">模拟数据</span>
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2.5">
             <div>
               <div className="text-[11px] text-slate-400">近 30 日销量</div>
               <div className="mt-1 text-lg font-semibold text-emerald-600">{formatSales(insight.monthlySales)}</div>
@@ -412,10 +419,11 @@ function OutletDetail({ outlet, outlets }: { outlet: LotteryOutlet; outlets: Lot
             </div>
           </div>
         </section>
+        <OutletAudience profile={getAudienceProfile(outlet)} />
         <section className="border-t border-slate-200/60 pt-5">
           <div className="flex items-center justify-between gap-2">
             <div className="font-semibold text-slate-800">选址环境</div>
-            <span className="text-xs text-slate-400">{outlet.district}</span>
+            <span className="text-xs text-slate-400">{outlet.district} · 模拟数据</span>
           </div>
           <div className="mt-3 space-y-2">
             {environmentItems.map(({ icon: Icon, label, meta, value, detail, iconClassName, detailClassName }) => (
@@ -471,12 +479,12 @@ function OutletDetail({ outlet, outlets }: { outlet: LotteryOutlet; outlets: Lot
   );
 }
 
-export function RightInsightPanel({ outlets, selectedOutlet }: RightInsightPanelProps) {
+export function RightInsightPanel({ outlets, selectedOutlet, onClearSelected }: RightInsightPanelProps) {
   return (
     <aside className="pointer-events-auto hidden h-full min-h-0 w-[min(21rem,32vw)] min-w-64 flex-col overflow-hidden rounded-2xl border border-white/45 bg-white/45 p-4 shadow-[0_18px_50px_rgba(15,23,42,0.1)] backdrop-blur-2xl sm:flex sm:p-5">
       <div className="flex min-h-0 flex-1 flex-col">
         {selectedOutlet ? (
-          <OutletDetail outlet={selectedOutlet} outlets={outlets} />
+          <OutletDetail key={selectedOutlet.id} outlet={selectedOutlet} outlets={outlets} onClearSelected={onClearSelected} />
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto pr-1">
             <AreaInsight outlets={outlets} />

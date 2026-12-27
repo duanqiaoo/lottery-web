@@ -3,6 +3,7 @@ import { Alert, Button, Spin, Switch } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { LuClapperboard, LuColumns2, LuLayers3, LuMapPinned, LuSettings, LuSlidersHorizontal } from 'react-icons/lu';
 import { DEFAULT_MAP_VIEW, playLandmarkTour, resetMapView, type AMapMap, type LocaContainer } from './cameraTour';
+import { getAudienceProfile } from './audienceProfiles';
 import { LeftDashboardPanels } from './LeftDashboardPanels';
 import { lotteryOutlets, type LotteryOutlet } from './lotteryOutlets';
 import { getRankingScopeFromMap, type RankingScope } from './regionalRanking';
@@ -11,6 +12,7 @@ import { RightInsightPanel } from './RightInsightPanel';
 type MapStatus = 'loading' | 'ready' | 'missing-key' | 'error';
 
 type AMapWithControls = {
+  Circle: new (options: Record<string, unknown>) => unknown;
   InfoWindow: new (options?: Record<string, unknown>) => AMapInfoWindow;
   Map: new (container: HTMLElement, options: Record<string, unknown>) => AMapMap;
   Marker: new (options: Record<string, unknown>) => AMapMarker;
@@ -391,6 +393,7 @@ function createLotteryOutletMarkers(
 function Lottery() {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<AMapMap | undefined>(undefined);
+  const circleClass = useRef<AMapWithControls['Circle'] | undefined>(undefined);
   const locaRef = useRef<LocaContainer | undefined>(undefined);
   const outletLayerRef = useRef<OutletLayerController | undefined>(undefined);
   const [mapStatus, setMapStatus] = useState<MapStatus>('loading');
@@ -446,6 +449,7 @@ function Lottery() {
         currentMap.addControl(new AMap.Scale({ position: 'LB' }));
         currentMap.addControl(new AMap.ToolBar({ position: { right: '24px', bottom: '24px' } }));
         mapRef.current = currentMap;
+        circleClass.current = AMap.Circle;
         syncRankingScope = () => {
           setRankingScope(getRankingScopeFromMap(currentMap.getCenter().toArray(), currentMap.getZoom()));
         };
@@ -484,6 +488,22 @@ function Lottery() {
       map?.destroy();
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const Circle = circleClass.current;
+    if (!isMapReady || !map || !Circle || !selectedOutlet || !areSidePanelsVisible || isTourEnabled) return;
+    const profile = getAudienceProfile(selectedOutlet);
+    const circle = new Circle({
+      center: selectedOutlet.location, radius: profile.radius, bubble: true,
+      strokeColor: '#2563eb', strokeWeight: 2, strokeOpacity: 0.8, strokeStyle: 'dashed',
+      fillColor: '#3b82f6', fillOpacity: 0.1,
+    });
+    map.add(circle);
+    return () => {
+      if (mapRef.current === map) map.remove(circle);
+    };
+  }, [selectedOutlet, isMapReady, areSidePanelsVisible, isTourEnabled]);
 
   useEffect(() => {
     if (!isTourEnabled || !isMapReady || !mapRef.current) return;
@@ -529,6 +549,7 @@ function Lottery() {
       return;
     }
 
+    if (!visible && selectedOutlet?.type === layer) clearOutlet();
     outletLayerRef.current?.setVisible(layer, visible);
   };
 
@@ -544,7 +565,12 @@ function Lottery() {
     setIsTourEnabled(enabled);
   };
 
+  const clearOutlet = () => {
+    setSelectedOutlet(undefined);
+  };
+
   const handleResetMapView = () => {
+    clearOutlet();
     locaRef.current?.viewControl.clearAnimates();
     setIsTourEnabled(false);
     if (mapRef.current) resetMapView(mapRef.current);
@@ -579,7 +605,11 @@ function Lottery() {
         {areSidePanelsVisible && (
           <div className="flex h-full justify-between gap-4 sm:gap-6">
             <LeftDashboardPanels outlets={lotteryOutlets} scope={rankingScope} />
-            <RightInsightPanel outlets={lotteryOutlets} selectedOutlet={selectedOutlet} />
+            <RightInsightPanel
+              outlets={lotteryOutlets}
+              selectedOutlet={selectedOutlet}
+              onClearSelected={clearOutlet}
+            />
           </div>
         )}
 
